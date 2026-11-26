@@ -5,9 +5,9 @@
 
 namespace MayaFlux::Kriya {
 
-SliceSequencer::SliceSequencer(Buffers::BufferManager& manager, Vruta::TaskScheduler& scheduler, SliceSequencerConfig config)
+SliceSequencer::SliceSequencer(Buffers::BufferManager& manager, std::shared_ptr<Vruta::TaskScheduler> scheduler, SliceSequencerConfig config)
     : m_manager(manager)
-    , m_scheduler(scheduler)
+    , m_scheduler(std::move(scheduler))
     , m_config(std::move(config))
     , m_grid(std::max<size_t>(m_config.slices, 1) * std::max<size_t>(m_config.steps, 1))
     , m_pitch(std::max<size_t>(m_config.steps, 1))
@@ -150,14 +150,14 @@ void SliceSequencer::start()
         Vruta::ProcessingToken::SAMPLE_ACCURATE);
 
     if (m_routine)
-        m_scheduler.add_task(m_routine);
+        m_scheduler->add_task(m_routine);
 }
 
 void SliceSequencer::stop()
 {
     if (!m_routine)
         return;
-    m_scheduler.cancel_task(m_routine);
+    m_scheduler->cancel_task(m_routine);
     m_routine.reset();
 }
 

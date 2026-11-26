@@ -60,7 +60,7 @@ struct SliceHit {
  */
 class SliceSequencer {
 public:
-    SliceSequencer(Buffers::BufferManager& manager, Vruta::TaskScheduler& scheduler, SliceSequencerConfig config = {});
+    SliceSequencer(Buffers::BufferManager& manager, std::shared_ptr<Vruta::TaskScheduler> scheduler, SliceSequencerConfig config = {});
     ~SliceSequencer();
 
     SliceSequencer(const SliceSequencer&) = delete;
@@ -126,7 +126,7 @@ private:
     };
 
     Buffers::BufferManager& m_manager;
-    Vruta::TaskScheduler& m_scheduler;
+    std::shared_ptr<Vruta::TaskScheduler> m_scheduler;
     SliceSequencerConfig m_config;
 
     Memory::SnapshotCell<std::shared_ptr<Material>> m_material;

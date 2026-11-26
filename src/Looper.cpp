@@ -2,9 +2,9 @@
 
 namespace MayaFlux::Kriya {
 
-Looper::Looper(Buffers::BufferManager& manager, Vruta::TaskScheduler& scheduler, uint32_t buffer_size)
+Looper::Looper(Buffers::BufferManager& manager, std::shared_ptr<Vruta::TaskScheduler> scheduler, uint32_t buffer_size)
     : m_manager(manager)
-    , m_scheduler(scheduler)
+    , m_scheduler(std::move(scheduler))
     , m_buffer_size(buffer_size)
 {
 }

@@ -165,7 +165,7 @@ void compose()
 void compose()
 {
     auto voice = Buffers::VoiceInput::listen(*get_buffer_manager(), { .sample_rate = 48000.0, .ring_seconds = 30.0 });
-    auto looper = std::make_shared<Kriya::Looper>(*get_buffer_manager(), *get_scheduler(), Config::get_buffer_size());
+    auto looper = std::make_shared<Kriya::Looper>(*get_buffer_manager(), get_scheduler(), Config::get_buffer_size());
 
     // Take the last two seconds; it is cut on the processing thread and collected here.
     voice->recorder()->request_take(96000);
@@ -183,7 +183,7 @@ Mark a moment with `recorder()->frames()` and cut from it with `request_take_sin
 ### Play a take as a groove
 
 ```cpp
-auto groove = std::make_shared<Kriya::SliceSequencer>(*get_buffer_manager(), *get_scheduler(),
+auto groove = std::make_shared<Kriya::SliceSequencer>(*get_buffer_manager(), get_scheduler(),
     Kriya::SliceSequencerConfig { .slices = 4, .steps = 16, .bpm = 100.0, .buffer_size = Config::get_buffer_size() });
 groove->set_take(take);                     // for example from RingRecorder::collect()
 groove->set_hit(0, 0, 1.0);                 // chop 1 on the downbeat

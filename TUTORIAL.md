@@ -43,7 +43,7 @@ CMake prints `Community module linked: mf_follow` when it is picked up. Weave ca
 
 ```cpp
 *get_buffer_manager()      // Buffers::BufferManager&
-*get_scheduler()           // Vruta::TaskScheduler&
+get_scheduler()            // std::shared_ptr<Vruta::TaskScheduler>
 Config::get_buffer_size()  // frames per block
 ```
 
@@ -212,7 +212,7 @@ if (word_ended)
 ### Loops
 
 ```cpp
-auto looper = std::make_shared<Kriya::Looper>(*get_buffer_manager(), *get_scheduler(), Config::get_buffer_size());
+auto looper = std::make_shared<Kriya::Looper>(*get_buffer_manager(), get_scheduler(), Config::get_buffer_size());
 
 auto slot = looper->add(take->stream, { .speed = 1.0, .level = 0.8 });
 looper->speed(*slot, -1.0);         // backwards, carrying on from where it is
@@ -231,7 +231,7 @@ Each loop is a `Kriya::TapSet`. An echo is a tap with a lag: it plays what the r
 `SliceSequencer` cuts a take into equal chops and plays them on a sixteenth-note clock.
 
 ```cpp
-auto groove = std::make_shared<Kriya::SliceSequencer>(*get_buffer_manager(), *get_scheduler(),
+auto groove = std::make_shared<Kriya::SliceSequencer>(*get_buffer_manager(), get_scheduler(),
     Kriya::SliceSequencerConfig { .slices = 4, .steps = 16, .bpm = 100.0, .buffer_size = Config::get_buffer_size() });
 
 groove->set_take(take->stream);
@@ -255,7 +255,7 @@ The clock is a `Kriya::pattern` whose step lengths are worked out again at every
 The `perform` example uses `Nexus` to make hits from movement. Each chop is a `Nexus::Emitter` whose position Fabric updates every frame. A `Nexus::Expanse` is a region; when a body enters it, the region's callback queues that chop:
 
 ```cpp
-auto fabric = std::make_shared<Nexus::Fabric>(*get_scheduler(), *get_event_manager(), *get_buffer_manager(), 0.25F);
+auto fabric = std::make_shared<Nexus::Fabric>(get_scheduler(), get_event_manager(), get_buffer_manager(), 0.25F);
 
 fabric->wire(body)
     .every(1.0 / 60.0, Vruta::ProcessingToken::FRAME_ACCURATE)

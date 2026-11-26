@@ -37,7 +37,7 @@ public:
      * @param scheduler Scheduler the taps' pipelines run on.
      * @param buffer_size Engine buffer size in frames.
      */
-    Looper(Buffers::BufferManager& manager, Vruta::TaskScheduler& scheduler, uint32_t buffer_size);
+    Looper(Buffers::BufferManager& manager, std::shared_ptr<Vruta::TaskScheduler> scheduler, uint32_t buffer_size);
 
     ~Looper();
 
@@ -97,7 +97,7 @@ private:
     };
 
     Buffers::BufferManager& m_manager;
-    Vruta::TaskScheduler& m_scheduler;
+    std::shared_ptr<Vruta::TaskScheduler> m_scheduler;
     uint32_t m_buffer_size;
 
     std::vector<std::optional<Loop>> m_loops;
