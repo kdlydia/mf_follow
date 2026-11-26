@@ -1,7 +1,9 @@
 // Offline checks for formant following and formant transfer in mf_follow. No audio engine and no
-// microphone: every signal is made here. Exit code 0 means every check passed.
+// microphone: every signal is made here.
 
 #include "MayaFlux/MayaFlux.hpp"
+
+#include <gtest/gtest.h>
 
 #include "FormantProcessor.hpp"
 #include "FormantTracker.hpp"
@@ -18,14 +20,6 @@
 using namespace MayaFlux;
 
 namespace {
-
-int g_failures = 0;
-
-void check(bool ok, const char* what)
-{
-    std::printf("  %-62s %s\n", what, ok ? "ok" : "FAIL");
-    g_failures += ok ? 0 : 1;
-}
 
 struct Vowel {
     const char* name;
@@ -84,10 +78,8 @@ std::vector<double> fan(size_t samples, double level)
     return noise;
 }
 
-void test_glottal_source()
+TEST(GlottalSource, PulsesAndState)
 {
-    std::printf("GlottalSource\n");
-
     constexpr double f0 = 120.0;
     Nodes::Generator::GlottalSource flat(static_cast<float>(f0), 0.0);
     const auto samples = flat.process_batch(48000);
@@ -96,23 +88,21 @@ void test_glottal_source()
     for (double v : samples) {
         pulses += v > 0.5 ? 1 : 0;
     }
-    check(pulses >= 119 && pulses <= 121, "120 Hz with no tilt gives about 120 pulses a second");
+    EXPECT_TRUE(pulses >= 119 && pulses <= 121) << "120 Hz with no tilt gives about 120 pulses a second";
 
     Nodes::Generator::GlottalSource tilted(static_cast<float>(f0), 0.97);
     const auto voiced = tilted.process_batch(4800);
     const double peak = *std::ranges::max_element(voiced);
-    check(peak > 0.99 && peak < 1.001, "tilted pulses peak at the amplitude (a pulse decays before the next)");
+    EXPECT_TRUE(peak > 0.99 && peak < 1.001) << "tilted pulses peak at the amplitude (a pulse decays before the next)";
 
     tilted.save_state();
     const double before = tilted.process_sample();
     tilted.restore_state();
-    check(tilted.process_sample() == before, "restore_state replays the same sample");
+    EXPECT_TRUE(tilted.process_sample() == before) << "restore_state replays the same sample";
 }
 
-void test_lpc()
+TEST(Lpc, EnvelopeOfASine)
 {
-    std::printf("Lpc\n");
-
     // A 1 kHz sine at a 12 kHz rate: the envelope must peak at 1 kHz.
     constexpr double rate = 12000.0;
     std::vector<double> sine(256);
@@ -124,21 +114,19 @@ void test_lpc()
     auto r = Kinesis::Discrete::auto_correlate(sine, false);
     r[0] *= 1.0001;
     const auto a = Kinesis::Discrete::levinson_durbin(r, 4);
-    check(a.size() == 5 && a[0] == 1.0, "levinson_durbin returns order + 1 coefficients with a[0] = 1");
+    EXPECT_TRUE(a.size() == 5 && a[0] == 1.0) << "levinson_durbin returns order + 1 coefficients with a[0] = 1";
 
     const auto envelope = Kinesis::Discrete::lpc_envelope_db(a, 256);
     const auto peaks = Kinesis::Discrete::spectral_peaks(envelope, 0.5 * rate);
-    check(!peaks.empty() && std::abs(peaks.front() - 1000.0) < 50.0, "envelope of a 1 kHz sine peaks within 50 Hz of 1 kHz");
+    EXPECT_TRUE(!peaks.empty() && std::abs(peaks.front() - 1000.0) < 50.0) << "envelope of a 1 kHz sine peaks within 50 Hz of 1 kHz";
 
     const std::vector<double> silent(8, 0.0);
     const auto none = Kinesis::Discrete::levinson_durbin(silent, 4);
-    check(none[0] == 1.0 && none[1] == 0.0, "zero energy gives the trivial predictor");
+    EXPECT_TRUE(none[0] == 1.0 && none[1] == 0.0) << "zero energy gives the trivial predictor";
 }
 
-void test_tracker()
+TEST(FormantTracker, VowelsOverANoiseBed)
 {
-    std::printf("FormantTracker, tilted pulse train at 120 Hz over a noise bed\n");
-
     constexpr std::array<Vowel, 3> k_vowels { {
         { "a", { 800.0, 1200.0, 2500.0 }, { 90.0, 110.0, 150.0 } },
         { "i", { 270.0, 2300.0, 3000.0 }, { 60.0, 100.0, 130.0 } },
@@ -169,11 +157,11 @@ void test_tracker()
 
         char label[96];
         std::snprintf(label, sizeof(label), "/%s/ is voiced", vowel.name);
-        check(reading.voiced, label);
+        EXPECT_TRUE(reading.voiced) << label;
         for (size_t i = 0; i < 3; ++i) {
             const double error = std::abs(found[i] - vowel.formants[i]) / vowel.formants[i];
             std::snprintf(label, sizeof(label), "/%s/ F%zu expected %4.0f found %4.0f (%.1f%%)", vowel.name, i + 1, vowel.formants[i], found[i], error * 100.0);
-            check(error <= tolerance[i], label);
+            EXPECT_TRUE(error <= tolerance[i]) << label;
         }
     }
 
@@ -191,7 +179,7 @@ void test_tracker()
     }
     char label[96];
     std::snprintf(label, sizeof(label), "fan alone: %zu of %zu frames counted as voice", voiced, counted);
-    check(voiced * 50 <= counted, label);
+    EXPECT_TRUE(voiced * 50 <= counted) << label;
 }
 
 /** @brief /a/ after a quiet bed, the way a microphone would hand it over: one buffer block at a time. */
@@ -216,10 +204,8 @@ void feed(Buffers::FormantProcessor& processor, const std::shared_ptr<Buffers::A
     processor.processing_function(buffer);
 }
 
-void test_processor()
+TEST(FormantProcessor, BlockByBlock)
 {
-    std::printf("FormantProcessor, /a/ fed block by block\n");
-
     auto processor = std::make_shared<Buffers::FormantProcessor>();
     auto buffer = std::make_shared<Buffers::AudioBuffer>(0);
     const size_t block = buffer->get_data().size();
@@ -230,23 +216,21 @@ void test_processor()
     }
 
     const auto reading = processor->latest();
-    check(reading.voiced, "the vowel is voiced at the end");
-    check(std::abs(reading.f2 - 1200.0) / 1200.0 <= 0.12, "F2 near 1200 Hz through the buffer path");
-    check(processor->frames() == (signal.size() + block - 1) / block, "every block with sound was analysed");
-    check(std::ranges::all_of(buffer->get_data(), [](double v) { return v == 0.0; }), "the buffer is silenced after analysis");
-    check(processor->envelope().size() == processor->config().grid_points, "the envelope of a voiced frame is published");
-    check(processor->frame().size() == processor->config().frame_size, "the analysed frame is published");
+    EXPECT_TRUE(reading.voiced) << "the vowel is voiced at the end";
+    EXPECT_TRUE(std::abs(reading.f2 - 1200.0) / 1200.0 <= 0.12) << "F2 near 1200 Hz through the buffer path";
+    EXPECT_TRUE(processor->frames() == (signal.size() + block - 1) / block) << "every block with sound was analysed";
+    EXPECT_TRUE(std::ranges::all_of(buffer->get_data(), [](double v) { return v == 0.0; })) << "the buffer is silenced after analysis";
+    EXPECT_TRUE(processor->envelope().size() == processor->config().grid_points) << "the envelope of a voiced frame is published";
+    EXPECT_TRUE(processor->frame().size() == processor->config().frame_size) << "the analysed frame is published";
 
     const auto before = processor->frames();
     std::ranges::fill(buffer->get_data(), 0.0);
     processor->processing_function(buffer);
-    check(processor->frames() == before, "an all-zero block is skipped");
+    EXPECT_TRUE(processor->frames() == before) << "an all-zero block is skipped";
 }
 
-void test_transfer()
+TEST(FormantTransfer, VowelThroughTheResonators)
 {
-    std::printf("FormantTransfer, /a/ through the relation into the resonators\n");
-
     auto processor = std::make_shared<Buffers::FormantProcessor>();
     auto buffer = std::make_shared<Buffers::AudioBuffer>(0);
     const size_t block = buffer->get_data().size();
@@ -263,7 +247,7 @@ void test_transfer()
         talk.voice()->process_batch(static_cast<unsigned int>(block));
     };
 
-    check(std::abs(talk.formant(0) - 500.0) < 1e-9, "the resonators start on the neutral vowel");
+    EXPECT_TRUE(std::abs(talk.formant(0) - 500.0) < 1e-9) << "the resonators start on the neutral vowel";
 
     double peak_out = 0.0;
     for (size_t offset = 0; offset < signal.size(); offset += block) {
@@ -283,27 +267,27 @@ void test_transfer()
         const double heard = talk.formant(i);
         const double tuned = talk.voice()->get_resonators()[i].frequency;
         std::snprintf(label, sizeof(label), "F%zu glides to the vowel: %4.0f Hz, resonator at %4.0f Hz", i + 1, heard, tuned);
-        check(std::abs(heard - k_a[i]) / k_a[i] <= tolerance[i] && std::abs(tuned - heard) < 1.0, label);
+        EXPECT_TRUE(std::abs(heard - k_a[i]) / k_a[i] <= tolerance[i] && std::abs(tuned - heard) < 1.0) << label;
     }
 
-    check(talk.voiced(), "the relation's voiced slot is active");
-    check(starts >= 1, "on_voice fired when the vowel began");
-    check(talk.loudness() > 0.3, "loudness follows the voice");
-    check(peak_out > 1e-3, "the carrier speaks through the resonators");
+    EXPECT_TRUE(talk.voiced()) << "the relation's voiced slot is active";
+    EXPECT_TRUE(starts >= 1) << "on_voice fired when the vowel began";
+    EXPECT_TRUE(talk.loudness() > 0.3) << "loudness follows the voice";
+    EXPECT_TRUE(peak_out > 1e-3) << "the carrier speaks through the resonators";
 
     talk.set_shift(0.8);
     for (size_t n = 0; n < 40; ++n) {
         feed(*processor, buffer, signal, signal.size() - 48000 + n * block);
         run_block();
     }
-    check(talk.formant(1) < 1200.0 * 0.9, "a shift below 1 lowers the formants");
+    EXPECT_TRUE(talk.formant(1) < 1200.0 * 0.9) << "a shift below 1 lowers the formants";
 
     const std::vector<double> silence(block * 200, 1e-7);
     for (size_t offset = 0; offset < silence.size(); offset += block) {
         feed(*processor, buffer, silence, offset);
         run_block();
     }
-    check(talk.loudness() < 0.05, "loudness falls away in silence");
+    EXPECT_TRUE(talk.loudness() < 0.05) << "loudness falls away in silence";
 
     talk.set_shift(1.0);
     talk.set_manual({ 300.0, 2300.0, 3000.0 }, 0.8);
@@ -311,21 +295,19 @@ void test_transfer()
         feed(*processor, buffer, silence, offset);
         run_block();
     }
-    check(std::abs(talk.formant(1) - 2300.0) < 5.0, "a manual vowel overrides the tracker");
-    check(std::abs(talk.loudness() - 0.8) < 0.02 && talk.voiced(), "a manual vowel sounds without a voice");
+    EXPECT_TRUE(std::abs(talk.formant(1) - 2300.0) < 5.0) << "a manual vowel overrides the tracker";
+    EXPECT_TRUE(std::abs(talk.loudness() - 0.8) < 0.02 && talk.voiced()) << "a manual vowel sounds without a voice";
 
     talk.clear_manual();
     for (size_t offset = 0; offset < silence.size(); offset += block) {
         feed(*processor, buffer, silence, offset);
         run_block();
     }
-    check(talk.loudness() < 0.05 && !talk.is_manual(), "clearing manual returns to the tracker");
+    EXPECT_TRUE(talk.loudness() < 0.05 && !talk.is_manual()) << "clearing manual returns to the tracker";
 }
 
-void test_tract()
+TEST(VocalTract, VowelShapes)
 {
-    std::printf("VocalTract, vowel shapes through the waveguide\n");
-
     std::map<std::string, std::vector<double>> found;
     for (const auto& v : Kinesis::vowel_targets()) {
         const auto d = Kinesis::tract_diameters(v.shape, 44);
@@ -346,20 +328,19 @@ void test_tract()
         }
     }
 
-    check(found["a"][0] > found["i"][0] && found["a"][0] > found["u"][0], "/a/ has the highest F1 of a, i, u");
-    check(found["i"][1] > found["a"][1] && found["a"][1] > found["u"][1], "F2 falls from /i/ through /a/ to /u/");
-    check(found["i"][0] < found["e"][0] && found["e"][0] < found["a"][0], "F1 rises from /i/ through /e/ to /a/");
-    check(found["u"][1] < found["o"][1] + 300.0, "/u/ is at least as back (low F2) as /o/");
+    EXPECT_TRUE(found["a"][0] > found["i"][0] && found["a"][0] > found["u"][0]) << "/a/ has the highest F1 of a, i, u";
+    EXPECT_TRUE(found["i"][1] > found["a"][1] && found["a"][1] > found["u"][1]) << "F2 falls from /i/ through /a/ to /u/";
+    EXPECT_TRUE(found["i"][0] < found["e"][0] && found["e"][0] < found["a"][0]) << "F1 rises from /i/ through /e/ to /a/";
+    EXPECT_TRUE(found["u"][1] < found["o"][1] + 300.0) << "/u/ is at least as back (low F2) as /o/";
 
     const auto seq = Kinesis::vowels_in("Nel mezzo del cammin di nostra vita");
     std::string skeleton;
     for (const auto& v : seq)
         skeleton += v.symbol;
     std::printf("  vowels of \"Nel mezzo del cammin di nostra vita\": %s\n", skeleton.c_str());
-    check(skeleton == "eeoeaiioaia", "the sentence's vocalic skeleton is read in order");
-    check(Kinesis::vowels_in("perch\xC3\xA8 cos\xC3\xAC").back().symbol == std::string("i")
-            && Kinesis::vowels_in("perch\xC3\xA8")[1].symbol == std::string("E"),
-        "grave accents give open vowels, other accents the plain vowel");
+    EXPECT_TRUE(skeleton == "eeoeaiioaia") << "the sentence's vocalic skeleton is read in order";
+    EXPECT_TRUE(Kinesis::vowels_in("perch\xC3\xA8 cos\xC3\xAC").back().symbol == std::string("i")
+            && Kinesis::vowels_in("perch\xC3\xA8")[1].symbol == std::string("E")) << "grave accents give open vowels, other accents the plain vowel";
 
     Nodes::Network::VocalTract tract(44, k_rate);
     tract.set_exciter(std::make_shared<Nodes::Generator::GlottalSource>(120.0F));
@@ -371,7 +352,7 @@ void test_tract()
     if (out)
         for (double v : *out)
             peak = std::max(peak, std::abs(v));
-    check(peak > 1e-3 && peak < 50.0, "the tract sounds and stays stable");
+    EXPECT_TRUE(peak > 1e-3 && peak < 50.0) << "the tract sounds and stays stable";
     if (std::getenv("TRACT_DEBUG")) {
         for (const auto& v : Kinesis::vowel_targets()) {
             Nodes::Network::VocalTract probe(44, k_rate);
@@ -395,21 +376,14 @@ void test_tract()
     }
     const auto d = tract.diameters();
     const auto target = Kinesis::tract_diameters(Kinesis::vowel_target("a")->shape, 44);
-    check(std::abs(d[30] - target[30]) < 0.05, "the shape reaches its target");
-    check(tract.get_node_count() == 44 && tract.get_node_output(20).has_value(), "each section is a node with its pressure");
+    EXPECT_TRUE(std::abs(d[30] - target[30]) < 0.05) << "the shape reaches its target";
+    EXPECT_TRUE(tract.get_node_count() == 44 && tract.get_node_output(20).has_value()) << "each section is a node with its pressure";
 }
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
-    test_glottal_source();
-    test_lpc();
-    test_tracker();
-    test_processor();
-    test_transfer();
-    test_tract();
-
-    std::printf("%s\n", g_failures == 0 ? "PASS" : "FAIL");
-    return g_failures == 0 ? 0 : 1;
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
 }

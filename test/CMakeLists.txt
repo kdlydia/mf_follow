@@ -65,13 +65,31 @@ if(MF_NEEDS_LILA)
     target_link_libraries(mf_follow PUBLIC MayaFlux::MayaFluxHost)
 endif()
 
+# Prefer a GoogleTest installation already available on this machine.
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
+        URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    set(BUILD_GMOCK OFF)
+    if(MSVC)
+        # MayaFlux projects use the DLL CRT; keep fetched GoogleTest compatible.
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    endif()
+    FetchContent_MakeAvailable(googletest)
+endif()
+
 add_executable(test_mf_follow 
     test_mf_follow.cpp
     $<TARGET_OBJECTS:mf_follow>
 )
 
 target_precompile_headers(test_mf_follow REUSE_FROM mf_follow)
-target_link_libraries(test_mf_follow PRIVATE mf_follow MayaFlux::MayaFluxLib)
+target_link_libraries(test_mf_follow PRIVATE mf_follow MayaFlux::MayaFluxLib GTest::gtest)
 
 if(WIN32)
     # MayaFlux's imported targets expose their DLL locations to this expression.
@@ -85,7 +103,8 @@ if(WIN32)
     )
 endif()
 
-add_test(NAME mf_follow COMMAND test_mf_follow)
+include(GoogleTest)
+gtest_discover_tests(test_mf_follow DISCOVERY_MODE PRE_TEST)
 
 add_executable(test_formant
     test_formant.cpp
@@ -93,7 +112,7 @@ add_executable(test_formant
 )
 
 target_precompile_headers(test_formant REUSE_FROM mf_follow)
-target_link_libraries(test_formant PRIVATE mf_follow MayaFlux::MayaFluxLib)
+target_link_libraries(test_formant PRIVATE mf_follow MayaFlux::MayaFluxLib GTest::gtest)
 
 if(WIN32)
     # MayaFlux's imported targets expose their DLL locations to this expression.
@@ -107,7 +126,7 @@ if(WIN32)
     )
 endif()
 
-add_test(NAME formant COMMAND test_formant)
+gtest_discover_tests(test_formant DISCOVERY_MODE PRE_TEST)
 
 if(UNIX)
     execute_process(

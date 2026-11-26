@@ -238,7 +238,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-`ctest` runs `test_mf_follow` and `test_formant`. Run either from `test/build` to see each check.
+The tests use GoogleTest. CMake takes an installed GTest package, or downloads the pinned 1.18.0 release when there is none, so building them without a network needs GTest installed. `ctest` runs each test on its own; run `test_mf_follow` or `test_formant` from `test/build` to see all of one file's.
 
 No audio device needed. `test_mf_follow` checks the attack and release times against their definition, that RMS of a sine settles at A / sqrt(2), the decibel functions, every output mode of the processor (including sidechain, gain law, several buffers, silent-block skipping and silencing, parameter changes between blocks), that the node and the processor agree sample for sample, input nodes, save and restore, tick hooks, and the `RingRecorder`: frame counting, takes cut on the processing thread with exactly the last samples, takes since a mark with pre-roll, capping at the ring and skipping empty blocks.
 
