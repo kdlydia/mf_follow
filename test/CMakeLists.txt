@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
+
+set(MF_MIN_VERSION "1.0.0")
+set(MF_NEEDS_LILA OFF)
 project(mf_follow_test LANGUAGES C CXX)
 
 enable_testing()
@@ -6,6 +9,9 @@ enable_testing()
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+endif()
 
 add_compile_definitions(MAYAFLUX_PROJECT)
 
@@ -37,6 +43,11 @@ endif()
 file(GLOB_RECURSE _mf_follow_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/*.cpp"
 )
+if(NOT _mf_follow_sources)
+    set(_mf_follow_empty_source "${CMAKE_CURRENT_BINARY_DIR}/empty_module.cpp")
+    file(WRITE "${_mf_follow_empty_source}" "")
+    list(APPEND _mf_follow_sources "${_mf_follow_empty_source}")
+endif()
 
 add_library(mf_follow OBJECT ${_mf_follow_sources})
 
@@ -62,6 +73,18 @@ add_executable(test_mf_follow
 target_precompile_headers(test_mf_follow REUSE_FROM mf_follow)
 target_link_libraries(test_mf_follow PRIVATE mf_follow MayaFlux::MayaFluxLib)
 
+if(WIN32)
+    # MayaFlux's imported targets expose their DLL locations to this expression.
+    # Place them beside the executable before CTest runs or discovers tests.
+    add_custom_command(TARGET test_mf_follow POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy
+            $<TARGET_RUNTIME_DLLS:test_mf_follow>
+            $<TARGET_FILE_DIR:test_mf_follow>
+        COMMAND_EXPAND_LISTS
+        VERBATIM
+    )
+endif()
+
 add_test(NAME mf_follow COMMAND test_mf_follow)
 
 add_executable(test_formant
@@ -71,6 +94,18 @@ add_executable(test_formant
 
 target_precompile_headers(test_formant REUSE_FROM mf_follow)
 target_link_libraries(test_formant PRIVATE mf_follow MayaFlux::MayaFluxLib)
+
+if(WIN32)
+    # MayaFlux's imported targets expose their DLL locations to this expression.
+    # Place them beside the executable before CTest runs or discovers tests.
+    add_custom_command(TARGET test_formant POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy
+            $<TARGET_RUNTIME_DLLS:test_formant>
+            $<TARGET_FILE_DIR:test_formant>
+        COMMAND_EXPAND_LISTS
+        VERBATIM
+    )
+endif()
 
 add_test(NAME formant COMMAND test_formant)
 

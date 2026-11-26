@@ -232,12 +232,13 @@ Layout of the `coefs` array: `[attack_decay, release_decay, mode, level]`.
 
 ## Tests
 
+```sh
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
 ```
-cmake -G Ninja -B test/build -S test -DCMAKE_BUILD_TYPE=Release
-cmake --build test/build --parallel
-./test/build/test_mf_follow
-./test/build/test_formant
-```
+
+`ctest` runs `test_mf_follow` and `test_formant`. Run either from `test/build` to see each check.
 
 No audio device needed. `test_mf_follow` checks the attack and release times against their definition, that RMS of a sine settles at A / sqrt(2), the decibel functions, every output mode of the processor (including sidechain, gain law, several buffers, silent-block skipping and silencing, parameter changes between blocks), that the node and the processor agree sample for sample, input nodes, save and restore, tick hooks, and the `RingRecorder`: frame counting, takes cut on the processing thread with exactly the last samples, takes since a mark with pre-roll, capping at the ring and skipping empty blocks.
 
